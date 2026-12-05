@@ -2,7 +2,7 @@ import subprocess
 import os
 import pytest
 import shutil
-from src.pyapktool.pyapktool import init
+from src.pyapktool.pyapktool import init, Apktool
 
 
 
@@ -85,3 +85,11 @@ def test_pack_and_sign_hello_world_apk(setup_test_files):
     tested_signed_apk = temp_test_dir / signed_apk_name
 
     assert tested_signed_apk.is_file()
+
+
+def test_missing_java_raises_clear_error(monkeypatch, tmp_path):
+    # When Java can't be found, a RuntimeError with a helpful message should be raised (not a TypeError)
+    monkeypatch.setenv("JAVA_HOME", str(tmp_path / "no-java-here"))
+
+    with pytest.raises(RuntimeError, match="Java not found"):
+        Apktool(str(tmp_path))
