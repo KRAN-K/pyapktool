@@ -15,6 +15,9 @@ def print_ok(message):
 def print_error(message):
     print(f"\033[91m[-]{message}\033[0m")  # \033[91m is the ANSI code for red
 
+def print_warning(message):
+    print(f"\033[93m[!]{message}\033[0m")  # \033[93m is the ANSI code for yellow
+
 
 class GitHubAssetUpdater:
     def __init__(self, output_dir, asset_path, release_url):
@@ -83,7 +86,7 @@ class BaseTool:
             # check if java exists
             subprocess.run([java_path, "-version"], capture_output=True, text=True, check=True)
         except Exception as e:
-            raise f"Java not found on {java_path}. Make sure it's available and then run this script again.\nError: {e}"
+            raise RuntimeError(f"Java not found on {java_path}. Make sure it's available and then run this script again.\nError: {e}") from e
 
         return java_path
 
@@ -112,8 +115,8 @@ class Apktool(BaseTool):
             return
 
         if p.stderr:
-            print_error(f"Error: {p.returncode}: {p.stderr}\nFailed to pack {target_path} into APK")
-            return
+            # Java tools can write warnings to stderr even when they succeed; failures are caught above by check=True
+            print_warning(p.stderr.strip())
 
         print_ok(f"APK packed successfully at {apk_output}")
         return apk_output
@@ -133,8 +136,8 @@ class Apktool(BaseTool):
             return
 
         if p.stderr:
-            print_error(f"Error: {p.returncode}: {p.stderr}\nFailed to unpack {target_path}")
-            return
+            # Java tools can write warnings to stderr even when they succeed; failures are caught above by check=True
+            print_warning(p.stderr.strip())
 
         print_ok(f"APK was unpacked successfully into {output_path}")
 
@@ -161,8 +164,8 @@ class ApkSigner(BaseTool):
             return
 
         if p.stderr:
-            print_error(f"Error: {p.returncode}: {p.stderr}\nFailed to sign {apk_path}")
-            return
+            # Java tools can write warnings to stderr even when they succeed; failures are caught above by check=True
+            print_warning(p.stderr.strip())
 
         # finding the signed apk in CWD and renaming to {apk_signed_path}. the apk-signer output apk usually ends with "<name>Signed.apk"
         signed_output = None
@@ -189,6 +192,9 @@ def pack_and_sign_apk(target_path):
     apk_signer.get()
 
     apk_output = apktool.pack(target_path)
+    if not apk_output:
+        return
+
     apk_signer.sign(apk_output)
 
 
