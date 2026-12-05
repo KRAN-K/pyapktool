@@ -72,11 +72,12 @@ class BaseTool:
         return self.tool_path
 
     def __get_java_path(self):
-        java_path = "java.exe"
+        java_exe = "java.exe" if os.name == "nt" else "java"
+        java_path = java_exe
 
         # Check if JAVA_HOME is defined in the environment variables
         if "JAVA_HOME" in os.environ:
-            java_path = os.path.join(os.environ["JAVA_HOME"], "bin", "java.exe")
+            java_path = os.path.join(os.environ["JAVA_HOME"], "bin", java_exe)
 
         try:
             # check if java exists
