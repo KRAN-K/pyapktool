@@ -1,0 +1,54 @@
+name: Build Windows exe
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install pyapktool and PyInstaller
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install . pyinstaller
+
+      - name: Build pyapktool.exe
+        run: |
+          Set-Content -Path entry.py -Value "from pyapktool.pyapktool import main`nmain()"
+          pyinstaller --onefile --name pyapktool --console entry.py
+
+      - name: Smoke test - help message
+        run: |
+          .\dist\pyapktool.exe --help
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - name: Smoke test - unpack, repack and sign the sample APK
+        shell: pwsh
+        run: |
+          $work = Join-Path $env:RUNNER_TEMP "exe-test"
+          New-Item -ItemType Directory -Force -Path $work | Out-Null
+          Copy-Item -Recurse tests\test_files\* $work
+          Copy-Item dist\pyapktool.exe $work
+          Set-Location $work
+          .\pyapktool.exe hello_world.apk
+          if (-not (Test-Path hello_world\AndroidManifest.xml)) { Write-Error "Unpack failed"; exit 1 }
+          .\pyapktool.exe hello_world
+          if (-not (Test-Path hello_world-signed.apk)) { Write-Error "Pack and sign failed"; exit 1 }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pyapktool-windows
+          path: dist/pyapktool.exe
+          if-no-files-found: error
